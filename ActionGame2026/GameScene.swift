@@ -15,16 +15,16 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
     var opponentSprite : SKSpriteNode!
     var score: Int = 0
     let scoreLabel = SKLabelNode(fontNamed: "Chalkduster")
+    var gameOver: Bool = false
     
     override func didMove(to view: SKView) {
         sprite = SKSpriteNode(imageNamed: "PlayerSprite")
-        sprite.position = CGPoint(x: size.width / 2, y: size.height / 2)
+        sprite.position = CGPoint(x: size.width / 2, y: (size.height / 12) * 1)
         sprite.size = CGSize(width: 100, height: 100)
-        addChild(sprite)
+        sprite.zRotation = CGFloat.pi
         
         opponentSprite = SKSpriteNode(imageNamed: "OpponentSprite")
-        opponentSprite.position = CGPoint(x: size.width / 2, y: size.height)
-        addChild(opponentSprite)
+        opponentSprite.position = CGPoint(x: GKRandomSource.sharedRandom().nextInt(upperBound: Int(size.width)), y: Int(size.height))
         
 //        let downMovement = SKAction.move(to: CGPoint(x: size.width / 2, y: 0), duration: 1)
 //        let upMovement = SKAction.move(to: CGPoint(x: size.width / 2, y: size.height), duration: 1)
@@ -42,6 +42,9 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
         opponentSprite.physicsBody?.contactTestBitMask = spriteCategory1
         opponentSprite.physicsBody?.collisionBitMask = spriteCategory1
         
+        addChild(sprite)
+        addChild(opponentSprite)
+        
         self.physicsWorld.contactDelegate = self
         
         scoreLabel.text = "Score: \(score)"
@@ -52,17 +55,32 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
     }
     
     func moveOpponent() {
-        let randomX = GKRandomSource.sharedRandom().nextInt(upperBound: Int(size.width))
-        let randomY = GKRandomSource.sharedRandom().nextInt(upperBound: Int(size.height))
-        let movement = SKAction.move(to: CGPoint(x: randomX, y: randomY), duration: 1)
-        opponentSprite.run(movement, completion: { [unowned self] in
-        self.moveOpponent()
-        })
-    }
+        opponentSprite.run(SKAction.move(to: CGPoint(x: GKRandomSource.sharedRandom().nextInt(upperBound: Int(size.width)), y: Int(size.height)), duration: 0), completion: { [unowned self] in
+            
+            if gameOver == false {
+                let randomX = Int(opponentSprite.position.x)
+                let y = 0
+                let movement = SKAction.move(to: CGPoint(x: randomX, y: y), duration: 2)
+                opponentSprite.run(movement, completion: { [unowned self] in
+                    score -= 1
+                    
+                    if score < 0 { gameOver = true }
+                    
+                    if gameOver == false {
+                        scoreLabel.text = "Score: \(score)"
+                        self.moveOpponent()
+                    } else {
+                        scoreLabel.text = "Game Over"
+                    }
+                })
+            }
+        })}
     
     func didBegin(_ contact: SKPhysicsContact) {
         score += 1
         scoreLabel.text = "Score: \(score)"
+        opponentSprite.removeAllActions()
+        moveOpponent()
     }
     
     func touchDown(atPoint pos : CGPoint) {
@@ -72,7 +90,9 @@ class GameScene: SKScene, SKPhysicsContactDelegate {
     }
     
     func touchUp(atPoint pos : CGPoint) {
-        sprite.run(SKAction.move(to: pos, duration: 1))
+        if gameOver == false {
+            sprite.run(SKAction.move(to: CGPoint(x: pos.x, y: (size.height / 12) * 1), duration: 0.5))
+        }
     }
     
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
